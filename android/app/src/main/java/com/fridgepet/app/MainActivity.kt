@@ -35,16 +35,27 @@ class MainActivity : ComponentActivity() {
                     contract = ActivityResultContracts.RequestPermission(),
                 ) { _ -> }
 
-                LaunchedEffect(state.petProfile.onboarded) {
-                    if (
-                        state.petProfile.onboarded &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(
+                LaunchedEffect(state.petProfile.onboarded, state.petProfile.notificationHour, state.petProfile.notificationMinute) {
+                    if (state.petProfile.onboarded) {
+                        FridgePetApp.scheduleExactDailyAlarm(
                             this@MainActivity,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        ) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            state.petProfile.notificationHour,
+                            state.petProfile.notificationMinute,
+                        )
+                        FridgePetApp.scheduleDailyExpiryCheck(
+                            this@MainActivity,
+                            state.petProfile.notificationHour,
+                            state.petProfile.notificationMinute,
+                        )
+                        if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     }
                 }
 

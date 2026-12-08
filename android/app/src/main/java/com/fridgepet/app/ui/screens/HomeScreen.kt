@@ -1,6 +1,8 @@
 package com.fridgepet.app.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
@@ -38,6 +41,7 @@ import com.fridgepet.app.domain.ShelfType
 import com.fridgepet.app.ui.components.ExpiryChip
 import com.fridgepet.app.ui.components.FoodSafetyBanner
 import com.fridgepet.app.ui.components.FridgePetAvatar
+import com.fridgepet.app.ui.components.SaveMochiBottomSheet
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
 
 @Composable
@@ -45,11 +49,22 @@ fun HomeScreen(
     state: FridgeUiState,
     onNavigateToScan: () -> Unit,
     onNavigateToRecipes: () -> Unit,
+    onNavigateToProfile: () -> Unit,
     onMarkUsed: (FoodItemEntity) -> Unit,
     onMoveToFreezer: (FoodItemEntity) -> Unit,
     onRefreshDialogue: () -> Unit,
     onPamperPet: () -> Unit,
+    onLinkGoogle: (String) -> Unit = {},
+    onDismissBackupPrompt: () -> Unit = {},
 ) {
+    if (state.shouldShowSaveMochiPrompt) {
+        SaveMochiBottomSheet(
+            state = state,
+            onLinkGoogle = onLinkGoogle,
+            onDismiss = onDismissBackupPrompt,
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -61,7 +76,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = state.petProfile.name,
                         style = MaterialTheme.typography.headlineLarge,
@@ -72,16 +87,41 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = state.mood.state.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = state.mood.state.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+
+                    // Tappable Avatar opening Profile
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clickable(onClick = onNavigateToProfile),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            FridgePetAvatar(
+                                petState = state.mood.state,
+                                evolutionStage = state.mood.evolutionStage,
+                                species = state.species,
+                                size = 36.dp,
+                                interactive = false,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -7,6 +7,7 @@ import com.fridgepet.app.data.local.FoodItemEntity
 import com.fridgepet.app.data.local.PetProfileEntity
 import com.fridgepet.app.data.local.WasteEventEntity
 import com.fridgepet.app.data.remote.RescueRecipeDto
+import com.fridgepet.app.data.remote.SyncStatus
 import com.fridgepet.app.data.repository.EditableScannedItem
 import com.fridgepet.app.data.repository.FridgeRepository
 import com.fridgepet.app.domain.EvolutionStage
@@ -15,6 +16,8 @@ import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.domain.PetSpecies
 import com.fridgepet.app.domain.PetState
 import com.fridgepet.app.domain.ShelfType
+import com.fridgepet.app.data.remote.ChatMessageDto
+import com.fridgepet.app.sync.CitySimulationBroadcaster
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +26,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+data class ChefChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String,
+    val attachedRecipes: List<RescueRecipeDto> = emptyList(),
+    val timestampMs: Long = System.currentTimeMillis(),
+)
 
 data class FridgeUiState(
     val isLoaded: Boolean = false,
@@ -52,7 +63,17 @@ data class FridgeUiState(
     val isLoadingRecipes: Boolean = false,
     val rescueRecipes: List<RescueRecipeDto> = emptyList(),
     val recipesIsDemoFallback: Boolean = false,
+    val recipeChatbotMessage: String? = null,
+    val chatMessages: List<ChefChatMessage> = listOf(
+        ChefChatMessage(
+            isUser = false,
+            text = "Hey, I'm Yuzu! 🍣 Your personal AI culinary buddy. What are we cooking today? Ask me how to make any dish, get 15-minute rescue recipes, or tell me what ingredients you have in your fridge!",
+        )
+    ),
+    val isGeminiLiveConnected: Boolean = false,
     val errorMessage: String? = null,
+    val shouldShowSaveMochiPrompt: Boolean = false,
+    val syncStatus: SyncStatus = SyncStatus.LocalOnly,
 )
 
 private data class TransientState(
@@ -64,7 +85,24 @@ private data class TransientState(
     val isLoadingRecipes: Boolean = false,
     val rescueRecipes: List<RescueRecipeDto> = emptyList(),
     val recipesIsDemoFallback: Boolean = false,
+    val recipeChatbotMessage: String? = null,
+    val chatMessages: List<ChefChatMessage> = listOf(
+        ChefChatMessage(
+            isUser = false,
+            text = "Hey, I'm Yuzu! 🍣 Your personal AI culinary buddy. What are we cooking today? Ask me how to make any dish, get 15-minute rescue recipes, or tell me what ingredients you have in your fridge!",
+        )
+    ),
+    val isGeminiLiveConnected: Boolean = false,
     val errorMessage: String? = null,
+    val backupPromptDismissedInSession: Boolean = false,
+)
+
+private data class RepoData(
+    val profileOrNull: PetProfileEntity?,
+    val activeItems: List<FoodItemEntity>,
+    val weeklyEvents: List<WasteEventEntity>,
+    val allEvents: List<WasteEventEntity>,
+    val syncStatus: SyncStatus,
 )
 
 class FridgeViewModel(
@@ -73,14 +111,27 @@ class FridgeViewModel(
 
     private val transient = MutableStateFlow(TransientState())
 
+    init {
+        transient.update { it.copy(isGeminiLiveConnected = repository.isGeminiLive()) }
+    }
+
     val uiState: StateFlow<FridgeUiState> = combine(
-        repository.observePetProfile(),
-        repository.observeActiveItems(),
-        repository.observeCurrentWeekEvents(),
-        repository.observeAllEvents(),
+        combine(
+            repository.observePetProfile(),
+            repository.observeActiveItems(),
+            repository.observeCurrentWeekEvents(),
+            repository.observeAllEvents(),
+            repository.syncStatus,
+        ) { profileOrNull, activeItems, weeklyEvents, allEvents, syncStatus ->
+            RepoData(profileOrNull, activeItems, weeklyEvents, allEvents, syncStatus)
+        },
         transient,
-    ) { profileOrNull, activeItems, weeklyEvents, allEvents, transientState ->
-        val profile = profileOrNull ?: PetProfileEntity()
+    ) { repo, transientState ->
+        val profile = repo.profileOrNull ?: PetProfileEntity()
+        val activeItems = repo.activeItems
+        val weeklyEvents = repo.weeklyEvents
+        val allEvents = repo.allEvents
+        val syncStatus = repo.syncStatus
         val species = PetSpecies.fromId(profile.speciesId)
         val mood = repository.computeCurrentMood(profile, activeItems)
         val attention = activeItems.filter {
@@ -88,6 +139,12 @@ class FridgeViewModel(
         }
         val rescuedEvents = weeklyEvents.filter { it.rescued }
         val wastedEvents = weeklyEvents.filter { !it.rescued }
+        val hasReachedMilestone = rescuedEvents.size >= 2 || profile.consecutiveGoodWeeks >= 1 || mood.state == PetState.CELEBRATING
+        val shouldShowBackup = profile.onboarded &&
+            !profile.isAccountLinked &&
+            profile.backupPromptCount < 3 &&
+            hasReachedMilestone &&
+            !transientState.backupPromptDismissedInSession
 
         FridgeUiState(
             isLoaded = true,
@@ -110,7 +167,12 @@ class FridgeViewModel(
             isLoadingRecipes = transientState.isLoadingRecipes,
             rescueRecipes = transientState.rescueRecipes,
             recipesIsDemoFallback = transientState.recipesIsDemoFallback,
+            recipeChatbotMessage = transientState.recipeChatbotMessage,
+            chatMessages = transientState.chatMessages,
+            isGeminiLiveConnected = transientState.isGeminiLiveConnected,
             errorMessage = transientState.errorMessage,
+            shouldShowSaveMochiPrompt = shouldShowBackup,
+            syncStatus = syncStatus,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -121,15 +183,34 @@ class FridgeViewModel(
     fun completeOnboarding(
         species: PetSpecies,
         customName: String,
-        notificationHour: Int,
-        seedDemoGroceries: Boolean,
+        notificationHour: Int = 9,
+        notificationMinute: Int = 0,
+        seedDemoGroceries: Boolean = true,
+        ownerFirstName: String = "",
+        ownerLastName: String = "",
     ) {
         viewModelScope.launch {
-            repository.completeOnboarding(species, customName, notificationHour, seedDemoGroceries)
+            repository.completeOnboarding(
+                species,
+                customName,
+                notificationHour,
+                notificationMinute,
+                seedDemoGroceries,
+                ownerFirstName,
+                ownerLastName,
+            )
+        }
+    }
+
+    fun updateOwnerDetails(firstName: String, lastName: String, email: String? = null) {
+        viewModelScope.launch {
+            repository.updateOwnerDetails(firstName, lastName, email)
         }
     }
 
     fun pamperPet() {
+        com.fridgepet.app.analytics.AnalyticsManager.logPetPampered(uiState.value.mood.state.name)
+        CitySimulationBroadcaster.emit("PET_PAMPER", mapOf("mood" to uiState.value.mood.state.name, "details" to "Pet cheered and pampered!"))
         viewModelScope.launch {
             repository.pamperPetCheer()
         }
@@ -141,40 +222,21 @@ class FridgeViewModel(
         scanMode: String,
         onDone: () -> Unit,
     ) {
+        CitySimulationBroadcaster.emit("SCAN_START", mapOf("scanMode" to scanMode, "details" to "Analyzing receipt image with Gemini AI..."))
         viewModelScope.launch {
             transient.update { it.copy(isScanning = true, errorMessage = null) }
             runCatching {
                 repository.scanReceiptOrFridge(imageBase64, mimeType, scanMode)
             }.onSuccess { response ->
-                val editable = response.items.map { dto ->
-                    EditableScannedItem(
-                        localId = UUID.randomUUID().toString(),
-                        cleanName = dto.cleanName,
-                        rawLabel = dto.rawLabel,
-                        quantityLabel = dto.quantityLabel,
-                        shelf = runCatching { ShelfType.valueOf(dto.shelf.uppercase()) }
-                            .getOrDefault(ShelfType.FRIDGE),
-                        shelfLifeDays = dto.shelfLifeDays.coerceIn(1, 365),
-                        priceAed = dto.priceAed,
-                        storageTip = dto.storageTip,
-                        selected = true,
-                    )
-                }
-                transient.update {
-                    it.copy(
-                        isScanning = false,
-                        scanMerchant = response.merchantName,
-                        scanSafetyNote = response.safetyNote,
-                        scanIsDemoFallback = response.isDemoFallback,
-                        editableScannedItems = editable,
-                    )
-                }
-                onDone()
+                applyScanResponse(response, onDone)
             }.onFailure { err ->
+                val userMessage = err.message?.takeIf { it.isNotBlank() }
+                    ?: "We couldn't read that photo right now. Please try again."
+                CitySimulationBroadcaster.emit("SCAN_FAILED", mapOf("error" to userMessage))
                 transient.update {
                     it.copy(
                         isScanning = false,
-                        errorMessage = err.message ?: "Could not analyze image.",
+                        errorMessage = userMessage,
                     )
                 }
             }
@@ -182,12 +244,66 @@ class FridgeViewModel(
     }
 
     fun runSampleUaeScan(scanMode: String, onDone: () -> Unit) {
-        analyzeImage(
-            imageBase64 = "U0FNUExFX1VBRV9SRUNFSVBU",
-            mimeType = "image/jpeg",
-            scanMode = scanMode,
-            onDone = onDone,
+        CitySimulationBroadcaster.emit("SCAN_START", mapOf("scanMode" to scanMode, "details" to "Loading sample receipt..."))
+        viewModelScope.launch {
+            transient.update { it.copy(isScanning = true, errorMessage = null) }
+            runCatching {
+                repository.scanSampleReceiptOrFridge(scanMode)
+            }.onSuccess { response ->
+                applyScanResponse(response, onDone)
+            }.onFailure { err ->
+                transient.update {
+                    it.copy(
+                        isScanning = false,
+                        errorMessage = err.message ?: "Could not load sample receipt.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun reportScanError(message: String) {
+        transient.update { it.copy(isScanning = false, errorMessage = message) }
+    }
+
+    private fun applyScanResponse(
+        response: com.fridgepet.app.data.remote.ParseReceiptResponse,
+        onDone: () -> Unit,
+    ) {
+        val editable = response.items.map { dto ->
+            val isFood = dto.isFood && !isNonFoodKeyword(dto.cleanName, dto.rawLabel)
+            EditableScannedItem(
+                localId = UUID.randomUUID().toString(),
+                cleanName = dto.cleanName,
+                rawLabel = dto.rawLabel,
+                quantityLabel = dto.quantityLabel,
+                shelf = runCatching { ShelfType.valueOf(dto.shelf.uppercase()) }
+                    .getOrDefault(ShelfType.FRIDGE),
+                shelfLifeDays = dto.shelfLifeDays.coerceIn(1, 365),
+                priceAed = dto.priceAed,
+                storageTip = dto.storageTip,
+                isFood = isFood,
+                selected = isFood,
+            )
+        }
+        CitySimulationBroadcaster.emit(
+            "SCAN_DONE",
+            mapOf(
+                "itemCount" to editable.size,
+                "merchant" to response.merchantName,
+                "details" to "Scanned ${editable.size} items from ${response.merchantName}"
+            )
         )
+        transient.update {
+            it.copy(
+                isScanning = false,
+                scanMerchant = response.merchantName,
+                scanSafetyNote = response.safetyNote,
+                scanIsDemoFallback = response.isDemoFallback,
+                editableScannedItems = editable,
+            )
+        }
+        onDone()
     }
 
     fun updateScannedItem(
@@ -226,8 +342,36 @@ class FridgeViewModel(
         }
     }
 
+    fun clearAllScannedItems() {
+        transient.update { it.copy(editableScannedItems = emptyList()) }
+    }
+
+    fun selectAllScannedItems(select: Boolean) {
+        transient.update { state ->
+            state.copy(
+                editableScannedItems = state.editableScannedItems.map { it.copy(selected = select) }
+            )
+        }
+    }
+
+    fun updateFoodItem(item: FoodItemEntity) {
+        viewModelScope.launch {
+            repository.updateFoodItem(item)
+        }
+    }
+
+    fun clearAllInventory() {
+        viewModelScope.launch {
+            repository.clearAllInventoryItems()
+        }
+    }
+
     fun saveReviewedItems(onSaved: () -> Unit) {
         val items = transient.value.editableScannedItems
+        CitySimulationBroadcaster.emit(
+            "ITEMS_SAVED",
+            mapOf("itemCount" to items.size, "details" to "Saved ${items.size} food items to Pantry")
+        )
         viewModelScope.launch {
             repository.saveReviewedItems(items)
             transient.update { it.copy(editableScannedItems = emptyList()) }
@@ -254,11 +398,16 @@ class FridgeViewModel(
             transient.update { it.copy(rescueRecipes = emptyList()) }
             return
         }
+        CitySimulationBroadcaster.emit("RECIPE_START", mapOf("details" to "Brewing rescue recipes for expiring items..."))
         viewModelScope.launch {
             transient.update { it.copy(isLoadingRecipes = true, errorMessage = null) }
             runCatching {
                 repository.suggestRescueRecipes(urgent)
             }.onSuccess { response ->
+                CitySimulationBroadcaster.emit(
+                    "RECIPE_DONE",
+                    mapOf("recipeCount" to response.recipes.size, "details" to "Prepared ${response.recipes.size} rescue recipes")
+                )
                 transient.update {
                     it.copy(
                         isLoadingRecipes = false,
@@ -267,6 +416,7 @@ class FridgeViewModel(
                     )
                 }
             }.onFailure { err ->
+                CitySimulationBroadcaster.emit("RECIPE_FAILED", mapOf("error" to (err.message ?: "Could not load rescue recipes.")))
                 transient.update {
                     it.copy(
                         isLoadingRecipes = false,
@@ -277,10 +427,179 @@ class FridgeViewModel(
         }
     }
 
+    fun isGeminiKeyConfigured(): Boolean = repository.isGeminiLive()
+    fun getGeminiApiKey(): String = repository.getGeminiApiKey()
+
+    fun saveGeminiApiKey(key: String) {
+        repository.saveGeminiApiKey(key)
+        transient.update { it.copy(isGeminiLiveConnected = repository.isGeminiLive()) }
+    }
+
+    fun clearGeminiApiKey() {
+        repository.clearGeminiApiKey()
+        transient.update { it.copy(isGeminiLiveConnected = repository.isGeminiLive()) }
+    }
+
+    fun sendChefMessage(userText: String, specificItems: List<FoodItemEntity> = emptyList()) {
+        val clean = userText.trim()
+        if (clean.isBlank()) return
+
+        val currentHistory = transient.value.chatMessages
+        val updatedWithUser = currentHistory + ChefChatMessage(
+            isUser = true,
+            text = clean,
+        )
+
+        transient.update {
+            it.copy(
+                chatMessages = updatedWithUser,
+                isLoadingRecipes = true,
+                errorMessage = null,
+            )
+        }
+
+        val snapshot = uiState.value
+        val itemsToUse = if (specificItems.isNotEmpty()) specificItems else snapshot.activeItems
+
+        viewModelScope.launch {
+            runCatching {
+                val dtoList = updatedWithUser.map {
+                    ChatMessageDto(
+                        role = if (it.isUser) "user" else "model",
+                        content = it.text,
+                    )
+                }
+                repository.chatWithYuzu(dtoList, itemsToUse)
+            }.onSuccess { response ->
+                val finalHistory = updatedWithUser + ChefChatMessage(
+                    isUser = false,
+                    text = response.reply,
+                    attachedRecipes = response.suggestedRecipes,
+                )
+                transient.update {
+                    it.copy(
+                        chatMessages = finalHistory,
+                        isLoadingRecipes = false,
+                        rescueRecipes = if (response.suggestedRecipes.isNotEmpty()) response.suggestedRecipes else it.rescueRecipes,
+                        recipesIsDemoFallback = response.isDemoFallback,
+                        recipeChatbotMessage = response.reply,
+                        isGeminiLiveConnected = repository.isGeminiLive(),
+                    )
+                }
+            }.onFailure { err ->
+                val errorReply = ChefChatMessage(
+                    isUser = false,
+                    text = "Oops! I ran into a small hiccup connecting to my culinary kitchen (${err.message}). Could you try saying that again?",
+                )
+                transient.update {
+                    it.copy(
+                        chatMessages = updatedWithUser + errorReply,
+                        isLoadingRecipes = false,
+                        errorMessage = err.message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun generateCustomAiRecipe(prompt: String = "", specificItems: List<FoodItemEntity> = emptyList()) {
+        val snapshot = uiState.value
+        val itemsToUse = if (specificItems.isNotEmpty()) {
+            specificItems
+        } else if (snapshot.activeItems.isNotEmpty()) {
+            snapshot.activeItems
+        } else {
+            emptyList()
+        }
+
+        viewModelScope.launch {
+            transient.update { it.copy(isLoadingRecipes = true, errorMessage = null, recipeChatbotMessage = null) }
+            runCatching {
+                repository.suggestCustomAiRecipes(prompt = prompt, items = itemsToUse)
+            }.onSuccess { response ->
+                transient.update {
+                    it.copy(
+                        isLoadingRecipes = false,
+                        rescueRecipes = response.recipes,
+                        recipesIsDemoFallback = response.isDemoFallback,
+                        recipeChatbotMessage = response.chatbotMessage,
+                    )
+                }
+            }.onFailure { err ->
+                transient.update {
+                    it.copy(
+                        isLoadingRecipes = false,
+                        errorMessage = err.message ?: "Could not generate recipe.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updatePetName(name: String) {
+        viewModelScope.launch {
+            repository.updatePetName(name)
+        }
+    }
+
+    fun updatePetSpecies(species: PetSpecies, updateNameToDefault: Boolean = false) {
+        CitySimulationBroadcaster.emit(
+            "PET_SWITCH",
+            mapOf("species" to species.name, "displayName" to species.displayName, "details" to "Character switched to ${species.displayName}")
+        )
+        viewModelScope.launch {
+            repository.updatePetSpecies(species, updateNameToDefault)
+        }
+    }
+
+    fun updateNotificationTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            repository.updateNotificationTime(hour, minute)
+        }
+    }
+
+    fun updateNotificationHour(hour: Int) {
+        updateNotificationTime(hour, 0)
+    }
+
+    fun resetPantryToDemo() {
+        viewModelScope.launch {
+            repository.resetPantryToDemo()
+        }
+    }
+
     fun markRecipeCooked(recipe: RescueRecipeDto, onDone: () -> Unit) {
         viewModelScope.launch {
             repository.markRecipeCooked(recipe.usedIngredients)
             onDone()
+        }
+    }
+
+    fun linkGoogleAccount(email: String) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank()) return
+        viewModelScope.launch {
+            repository.linkGoogleAccount(cleanEmail)
+            transient.update { it.copy(backupPromptDismissedInSession = true) }
+        }
+    }
+
+    fun unlinkAccount() {
+        viewModelScope.launch {
+            repository.unlinkAccount()
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            repository.syncNow()
+        }
+    }
+
+    fun dismissBackupPrompt() {
+        viewModelScope.launch {
+            repository.dismissBackupPrompt()
+            transient.update { it.copy(backupPromptDismissedInSession = true) }
         }
     }
 
@@ -296,8 +615,24 @@ class FridgeViewModel(
         }
     }
 
+    fun updatePrimaryCurrency(currencyCode: String) {
+        viewModelScope.launch {
+            repository.updatePrimaryCurrency(currencyCode)
+        }
+    }
+
     fun clearError() {
         transient.update { it.copy(errorMessage = null) }
+    }
+
+    private fun isNonFoodKeyword(cleanName: String, rawLabel: String): Boolean {
+        val text = "$cleanName $rawLabel".lowercase()
+        val keywords = listOf(
+            "tissue", "soap", "detergent", "fairy", "shampoo", "bag", "cleaner",
+            "bleach", "paper", "foil", "wrap", "sponge", "wipe", "napkin", "towel",
+            "battery", "bulb", "candle", "pan", "plate", "cup", "dishwash"
+        )
+        return keywords.any { text.contains(it) }
     }
 
     class Factory(private val repository: FridgeRepository) : ViewModelProvider.Factory {

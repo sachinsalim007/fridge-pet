@@ -1,10 +1,12 @@
 # Gradle & Android Studio
 android/.gradle/
 android/.idea/
+android/.kotlin/
 android/local.properties
 android/**/build/
 android/*.iml
 android/.cxx/
+google-services.json
 *.apk
 *.aab
 *.jks

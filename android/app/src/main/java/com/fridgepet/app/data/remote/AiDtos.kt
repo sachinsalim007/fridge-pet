@@ -18,6 +18,7 @@ data class ExtractedItemDto(
     val shelfLifeDays: Int,
     val priceAed: Double,
     val storageTip: String,
+    val isFood: Boolean = true,
 )
 
 @Serializable
@@ -58,6 +59,7 @@ data class RescueRecipeDto(
 data class RescueRecipesResponse(
     val recipes: List<RescueRecipeDto>,
     val isDemoFallback: Boolean = false,
+    val chatbotMessage: String? = null,
 )
 
 @Serializable
@@ -74,4 +76,24 @@ data class PetDialogueRequest(
 @Serializable
 data class PetDialogueResponse(
     val line: String,
+)
+
+@Serializable
+data class ChatMessageDto(
+    val role: String, // "user" or "model"
+    val content: String,
+)
+
+@Serializable
+data class ChefChatRequest(
+    val conversation: List<ChatMessageDto>,
+    val availableIngredients: List<String> = emptyList(),
+    val petName: String = "Yuzu",
+)
+
+@Serializable
+data class ChefChatResponse(
+    val reply: String,
+    val suggestedRecipes: List<RescueRecipeDto> = emptyList(),
+    val isDemoFallback: Boolean = false,
 )

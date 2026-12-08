@@ -1,0 +1,22 @@
+---
+name: social-launch
+description: Scans the current Android/mobile project codebase, UI screens, and Gemini API integrations to generate detailed LinkedIn, X/Twitter, and demo video content. Use when preparing social media launch posts or feature updates.
+---
+
+# Social Media Content Generator
+
+When invoked, follow these steps strictly:
+
+1. **Analyze the Codebase:**
+   - Inspect `build.gradle` / `pubspec.yaml` / `package.json` to identify the exact tech stack, SDK versions, and Gemini API models used.
+   - Scan the UI layer and core feature modules to summarize what the user actually experiences.
+   - Check how the Gemini API is utilized (e.g., multimodal inputs, structured JSON outputs, streaming, or agentic logic) without exposing any API keys or secrets.
+
+2. **Generate a Multi-Platform Content Kit (Save to `SOCIAL_LAUNCH_KIT.md`):**
+   - **LinkedIn Post (Builder & Product Story):** Write an engaging, authentic post (1,200–1,600 characters). Open with a strong hook about the real-world problem solved. Highlight the UX/UI design approach, how the Gemini API powers the core intelligence, and the experience building it with Antigravity IDE and Android Studio. Avoid buzzword fluff; use clean spacing and bullet points.
+   - **LinkedIn Carousel Outline (5–6 Slides):** Provide slide-by-slide headlines and short copy (Slide 1: Hook, Slide 2: The Problem, Slide 3: UX & Design Approach, Slide 4: Under the Hood with Gemini API, Slide 5: Demo / Result, Slide 6: Call to Action).
+   - **X / Twitter Thread (5 Posts):** Break down the technical architecture, prompt engineering/API tricks used, and lessons learned building the app.
+   - **30-Second Video Demo Script:** Write a crisp voiceover script synced to screen actions (0–5s Hook, 5–20s Core Gemini API feature in action, 20–30s Takeaway/CTA).
+
+3. **Present & Refine:**
+   - Display a summary of the extracted features and ask if I want to adjust the tone (more technical, more design-focused, or more founder-story oriented).

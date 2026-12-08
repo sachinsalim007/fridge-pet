@@ -70,6 +70,7 @@ fun FridgePetAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 196.dp,
     interactive: Boolean = true,
+    showBackdrop: Boolean = true,
     onPetTapped: () -> Unit = {},
     onPetPampered: () -> Unit = {},
 ) {
@@ -124,8 +125,13 @@ fun FridgePetAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(36.dp))
-            .background(Brush.verticalGradient(backdropGradient))
+            .then(
+                if (showBackdrop) {
+                    Modifier
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(Brush.verticalGradient(backdropGradient))
+                } else Modifier
+            )
             .then(
                 if (interactive) {
                     Modifier
@@ -147,6 +153,8 @@ fun FridgePetAvatar(
                         }
                         .pointerInput(Unit) {
                             var dragAccumulator = 0f
+                            var lastHeartSpawnTime = 0L
+
                             detectDragGestures(
                                 onDragStart = { isBeingPampered = true },
                                 onDragEnd = {
@@ -160,16 +168,21 @@ fun FridgePetAvatar(
                                 onDrag = { change, dragAmount ->
                                     change.consume()
                                     dragAccumulator += dragAmount.getDistance()
-                                    if (dragAccumulator > 35f) {
+                                    val now = System.currentTimeMillis()
+
+                                    // Increased gap between hearts (higher distance threshold + time cooldown)
+                                    if (dragAccumulator > 85f && now - lastHeartSpawnTime > 260L && hearts.size < 6) {
                                         dragAccumulator = 0f
+                                        lastHeartSpawnTime = now
                                         onPetPampered()
-                                        // Spawn a cheerful floating heart particle
+
+                                        // Spawn floating heart with 80% opacity and wider horizontal gap
                                         val newHeart = HeartParticle(
                                             id = System.nanoTime(),
-                                            xOffset = (Math.random().toFloat() - 0.5f) * 60f,
-                                            yOffset = -20f,
-                                            scale = 0.8f + (Math.random().toFloat() * 0.4f),
-                                            alpha = 1f,
+                                            xOffset = (Math.random().toFloat() - 0.5f) * 110f,
+                                            yOffset = -15f,
+                                            scale = 0.85f + (Math.random().toFloat() * 0.35f),
+                                            alpha = 0.80f, // 80% opacity
                                         )
                                         hearts.add(newHeart)
                                     }
@@ -180,15 +193,15 @@ fun FridgePetAvatar(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Floating Heart Particles logic
-        LaunchedEffect(hearts.size) {
-            if (hearts.isNotEmpty()) {
-                delay(60)
+        // Floating Heart Particles: continuously floats up and automatically disappears
+        LaunchedEffect(hearts.isNotEmpty()) {
+            while (hearts.isNotEmpty()) {
+                delay(25)
                 val iterator = hearts.listIterator()
                 while (iterator.hasNext()) {
                     val p = iterator.next()
-                    val nextAlpha = p.alpha - 0.08f
-                    val nextY = p.yOffset - 6f
+                    val nextAlpha = p.alpha - 0.022f // Gradually fades away over ~900ms
+                    val nextY = p.yOffset - 3f      // Floats gently upward
                     if (nextAlpha <= 0f) {
                         iterator.remove()
                     } else {

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -19,10 +21,24 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        val localProps = Properties().apply {
+            val localFile = rootProject.file("local.properties")
+            if (localFile.exists()) {
+                localFile.inputStream().use { load(it) }
+            }
+        }
+
         // Configure your deployed Firebase Cloud Functions base URL here or in local.properties.
         // When blank, the app runs seamlessly with realistic UAE receipt/recipe demo fallbacks.
-        val functionsUrl = project.findProperty("FRIDGE_PET_API_BASE_URL")?.toString() ?: ""
+        val functionsUrl = (project.findProperty("FRIDGE_PET_API_BASE_URL")?.toString()
+            ?: localProps.getProperty("FRIDGE_PET_API_BASE_URL")) ?: ""
         buildConfigField("String", "FRIDGE_PET_API_BASE_URL", "\"$functionsUrl\"")
+
+        // Configure your Google Gemini API Key in local.properties (GEMINI_API_KEY=AIza...)
+        // or enter it directly inside the app UI settings.
+        val geminiKey = (project.findProperty("GEMINI_API_KEY")?.toString()
+            ?: localProps.getProperty("GEMINI_API_KEY")) ?: ""
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
     }
 
     buildTypes {
@@ -75,10 +91,16 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.guava)
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics.ktx)
+    implementation(libs.firebase.firestore.ktx)
+    implementation(libs.firebase.common.ktx)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
@@ -87,4 +109,9 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+// Automatically apply Google Services plugin when google-services.json is present
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

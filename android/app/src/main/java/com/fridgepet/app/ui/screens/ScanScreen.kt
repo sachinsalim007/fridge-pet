@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -69,6 +70,7 @@ fun ScanScreen(
     state: FridgeUiState,
     onAnalyzeImage: (imageBase64: String, mimeType: String, scanMode: String) -> Unit,
     onRunSampleScan: (scanMode: String) -> Unit,
+    onScanError: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -87,19 +89,22 @@ fun ScanScreen(
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
+        contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
                 val base64 = encodeUriToJpegBase64(context, uri)
                 if (base64 != null) {
                     onAnalyzeImage(base64, "image/jpeg", scanMode)
+                } else {
+                    onScanError("We couldn't open that photo. Please try choosing another image.")
                 }
             }
         }
     }
 
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var isCapturing by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -138,6 +143,7 @@ fun ScanScreen(
             if (hasCameraPermission) {
                 CameraPreviewWithGuide(
                     scanMode = scanMode,
+                    isCapturing = isCapturing,
                     onImageCaptureReady = { imageCapture = it },
                 )
             } else {
@@ -186,6 +192,7 @@ fun ScanScreen(
                 enabled = hasCameraPermission && !state.isScanning && imageCapture != null,
                 onClick = {
                     val capture = imageCapture ?: return@Button
+                    isCapturing = true
                     val photoFile = File(context.cacheDir, "scan_${System.currentTimeMillis()}.jpg")
                     val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
                     capture.takePicture(
@@ -193,17 +200,22 @@ fun ScanScreen(
                         ContextCompat.getMainExecutor(context),
                         object : ImageCapture.OnImageSavedCallback {
                             override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                isCapturing = false
                                 scope.launch {
                                     val base64 = encodeFileToJpegBase64(photoFile)
                                     photoFile.delete()
                                     if (base64 != null) {
                                         onAnalyzeImage(base64, "image/jpeg", scanMode)
+                                    } else {
+                                        onScanError("We couldn't process that photo. Please try taking it again.")
                                     }
                                 }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
+                                isCapturing = false
                                 photoFile.delete()
+                                onScanError("Camera couldn't capture the photo. Please try again.")
                             }
                         },
                     )
@@ -220,7 +232,11 @@ fun ScanScreen(
 
             OutlinedButton(
                 enabled = !state.isScanning,
-                onClick = { galleryLauncher.launch("image/*") },
+                onClick = {
+                    galleryLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -250,6 +266,7 @@ fun ScanScreen(
 @Composable
 private fun CameraPreviewWithGuide(
     scanMode: String,
+    isCapturing: Boolean,
     onImageCaptureReady: (ImageCapture) -> Unit,
 ) {
     val context = LocalContext.current
@@ -284,7 +301,7 @@ private fun CameraPreviewWithGuide(
             },
         )
 
-        // Guide frame brackets
+        // Guide frame brackets with shutter lock feedback
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -292,9 +309,9 @@ private fun CameraPreviewWithGuide(
             val right = w - left
             val top = h * 0.10f
             val bottom = h * 0.90f
-            val corner = 38f
-            val stroke = 6f
-            val guideColor = Color(0xFFA7F3D0)
+            val corner = 40f
+            val stroke = if (isCapturing) 9f else 6f
+            val guideColor = if (isCapturing) Color(0xFF10B981) else Color(0xFFA7F3D0)
 
             // Top-left
             drawLine(guideColor, Offset(left, top), Offset(left + corner, top), stroke, StrokeCap.Round)
@@ -308,6 +325,11 @@ private fun CameraPreviewWithGuide(
             // Bottom-right
             drawLine(guideColor, Offset(right, bottom), Offset(right - corner, bottom), stroke, StrokeCap.Round)
             drawLine(guideColor, Offset(right, bottom), Offset(right, bottom - corner), stroke, StrokeCap.Round)
+
+            // Tactile Shutter Flash
+            if (isCapturing) {
+                drawRect(color = Color.White.copy(alpha = 0.40f))
+            }
         }
 
         Surface(

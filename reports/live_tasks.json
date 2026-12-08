@@ -1,0 +1,113 @@
+{
+  "project": "Fridge Pet",
+  "activePhase": "Phase 8: Offline AI Cache & Multi-Device Real-time Sync",
+  "antigravityStatus": "ACTIVE • 1 TASK RUNNING (4 WORKERS RESTING)",
+  "lastUpdated": "2026-11-25 11:35:00",
+  "activeJobCount": 1,
+  "stats": {
+    "completed": 16,
+    "active": 1,
+    "resting": 4,
+    "totalSavedAed": 2450
+  },
+  "workers": [
+    {
+      "id": 1,
+      "name": "Chef Yuzu",
+      "role": "Culinary AI Engine",
+      "avatar": "👨‍🍳",
+      "color": "0xf59e0b",
+      "currentTask": "Room Recipe Cache & Offline Cook Book",
+      "status": "working",
+      "progress": 72,
+      "files": ["Entities.kt", "FridgeDatabase.kt", "FridgeDao.kt", "FridgeRepository.kt"],
+      "detail": "Actively compiling instant offline recipes; auto-caching Gemini AI responses in Room DB",
+      "tableX": 6,
+      "tableZ": -8,
+      "emoji": "🍳"
+    },
+    {
+      "id": 2,
+      "name": "Mochi Coder",
+      "role": "Cloud Database Sync",
+      "avatar": "🐱",
+      "color": "0x3b82f6",
+      "currentTask": "Firestore Real-time Sync (Completed)",
+      "status": "resting",
+      "progress": 100,
+      "files": ["FirestoreSyncManager.kt", "FridgeRepository.kt", "Entities.kt"],
+      "detail": "Cloud sync deployed; worker resting until next cloud database prompt arrives",
+      "tableX": 18,
+      "tableZ": -8,
+      "emoji": "☁️"
+    },
+    {
+      "id": 3,
+      "name": "UI Craftsman",
+      "role": "Compose UI & Navigation",
+      "avatar": "🎨",
+      "color": "0x10b981",
+      "currentTask": "Sticky Top Headers (Completed)",
+      "status": "resting",
+      "progress": 100,
+      "files": ["InventoryScreen.kt", "RescueRecipeScreen.kt", "ProfileScreen.kt"],
+      "detail": "Headers pinned to top on scroll; worker on coffee break until next UI review",
+      "tableX": 6,
+      "tableZ": 4,
+      "emoji": "📱"
+    },
+    {
+      "id": 4,
+      "name": "Alarm Sentinel",
+      "role": "Background WorkManager",
+      "avatar": "⏰",
+      "color": "0xef4444",
+      "currentTask": "Lock-screen Alarms (Completed)",
+      "status": "resting",
+      "progress": 100,
+      "files": ["FridgePetApp.kt", "ExpiryAlarmReceiver.kt"],
+      "detail": "Exact alarms active; worker resting in sleeping pod awaiting next schedule change",
+      "tableX": 18,
+      "tableZ": 4,
+      "emoji": "🔔"
+    },
+    {
+      "id": 5,
+      "name": "Analytics Auditor",
+      "role": "Telemetry & Privacy",
+      "avatar": "📊",
+      "color": "0x8b5cf6",
+      "currentTask": "GDPR Telemetry Facade (Completed)",
+      "status": "resting",
+      "progress": 100,
+      "files": ["AnalyticsManager.kt"],
+      "detail": "Zero-PII telemetry verified; worker napping peacefully on couch",
+      "tableX": 6,
+      "tableZ": 16,
+      "emoji": "📈"
+    }
+  ],
+  "queue": [
+    {
+      "id": 101,
+      "title": "Camera Receipt Auto-Crop & Perspective Warp",
+      "category": "Computer Vision",
+      "priority": "HIGH",
+      "emoji": "📷"
+    },
+    {
+      "id": 102,
+      "title": "Barcode Scanner & UAE Grocery EAN Lookup",
+      "category": "Inventory",
+      "priority": "MEDIUM",
+      "emoji": "🏷️"
+    },
+    {
+      "id": 103,
+      "title": "Weekly Impact PDF Export & WhatsApp Share",
+      "category": "Gamification",
+      "priority": "LOW",
+      "emoji": "📤"
+    }
+  ]
+}

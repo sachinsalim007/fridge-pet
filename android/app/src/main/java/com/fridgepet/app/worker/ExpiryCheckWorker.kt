@@ -34,56 +34,24 @@ class ExpiryCheckWorker(
             return Result.success()
         }
 
-        val canNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                applicationContext,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-
-        if (!canNotify) return Result.success()
-
         val title = if (expired.isNotEmpty()) {
-            "${profile.name} is feeling sick!"
+            "🚨 ${profile.name} has a tummy ache!"
         } else {
-            "${profile.name} is getting anxious!"
+            "⏰ ${profile.name} is checking the fridge!"
         }
 
         val body = buildString {
             if (expired.isNotEmpty()) {
-                append("${expired.size} item(s) expired (${expired.first().name}). ")
+                val expiredNames = expired.take(2).joinToString { it.name }
+                append("Oh no! $expiredNames expired. ")
             }
             if (soon.isNotEmpty()) {
-                append("${soon.size} item(s) expiring within 2 days: ${soon.take(3).joinToString { it.name }}.")
+                val soonNames = soon.take(2).joinToString { it.name }
+                append("${profile.name} is nervous about $soonNames — time for a rescue recipe?")
             }
         }.trim()
 
-        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            applicationContext,
-            1001,
-            tapIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val notification = NotificationCompat.Builder(
-            applicationContext,
-            FridgePetApp.CHANNEL_EXPIRY_ALERTS,
-        )
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .build()
-
-        NotificationManagerCompat.from(applicationContext).notify(2001, notification)
+        FridgePetApp.sendNotification(applicationContext, title, body)
         return Result.success()
     }
 }

@@ -1,5 +1,6 @@
 package com.fridgepet.app.data.remote
 
+import android.util.Log
 import com.fridgepet.app.BuildConfig
 import com.fridgepet.app.domain.PetState
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +11,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class FirebaseAiClient(
@@ -38,7 +40,7 @@ class FirebaseAiClient(
         scanMode: String,
     ): ParseReceiptResponse {
         if (!isRemoteConfigured) {
-            return DemoFallbackAiService.parseReceipt(imageBase64, mimeType, scanMode)
+            throw ReceiptScanException.serviceUnavailable(scanMode)
         }
         return runCatching {
             val payload = json.encodeToString(
@@ -49,9 +51,18 @@ class FirebaseAiClient(
                 )
             )
             val responseJson = postJson("parseReceipt", payload)
-            json.decodeFromString<ParseReceiptResponse>(responseJson)
-        }.getOrElse {
-            DemoFallbackAiService.parseReceipt(imageBase64, mimeType, scanMode)
+            val parsed = json.decodeFromString<ParseReceiptResponse>(responseJson)
+            if (parsed.items.isEmpty()) {
+                throw ReceiptScanException.unreadableImage(scanMode)
+            }
+            parsed
+        }.getOrElse { err ->
+            if (err is ReceiptScanException) throw err
+            Log.w("FirebaseAiClient", "parseReceipt failed: ${err.message}", err)
+            if (err is IOException) {
+                throw ReceiptScanException.networkError(err)
+            }
+            throw ReceiptScanException.genericFailure(err)
         }
     }
 
@@ -75,6 +86,28 @@ class FirebaseAiClient(
             json.decodeFromString<RescueRecipesResponse>(responseJson)
         }.getOrElse {
             DemoFallbackAiService.suggestRescueRecipes(petName, petState, expiringItems)
+        }
+    }
+
+    override suspend fun suggestCustomRecipes(
+        petName: String,
+        petState: PetState,
+        userPrompt: String,
+        availableItems: List<ExpiringIngredientDto>,
+    ): RescueRecipesResponse {
+        return DemoFallbackAiService.suggestCustomRecipes(petName, petState, userPrompt, availableItems)
+    }
+
+    override suspend fun chatWithYuzu(request: ChefChatRequest): ChefChatResponse {
+        if (!isRemoteConfigured) {
+            return DemoFallbackAiService.chatWithYuzu(request)
+        }
+        return runCatching {
+            val payload = json.encodeToString(request)
+            val responseJson = postJson("chatWithYuzu", payload)
+            json.decodeFromString<ChefChatResponse>(responseJson)
+        }.getOrElse {
+            DemoFallbackAiService.chatWithYuzu(request)
         }
     }
 
