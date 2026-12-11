@@ -36,11 +36,13 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,11 +72,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fridgepet.app.R
 import com.fridgepet.app.data.local.FoodItemEntity
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.domain.PetState
 import com.fridgepet.app.domain.ShelfType
@@ -101,14 +106,19 @@ fun InventoryScreen(
     onPamperPet: () -> Unit = {},
 ) {
     var selectedShelf by remember { mutableStateOf<ShelfType?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
     var itemToEdit by remember { mutableStateOf<FoodItemEntity?>(null) }
     var showClearAllConfirmDialog by remember { mutableStateOf(false) }
+    val currencyCode = CurrencyFormatter.normalizedCode(state.petProfile.primaryCurrency)
 
-    val grouped = remember(state.activeItems, selectedShelf) {
-        val filtered = if (selectedShelf == null) {
-            state.activeItems
-        } else {
-            state.activeItems.filter { it.shelf == selectedShelf }
+    val grouped = remember(state.activeItems, selectedShelf, searchQuery) {
+        val query = searchQuery.trim().lowercase()
+        val filtered = state.activeItems.filter { item ->
+            val shelfMatch = selectedShelf == null || item.shelf == selectedShelf
+            val queryMatch = query.isBlank() ||
+                item.name.lowercase().contains(query) ||
+                item.rawLabel.lowercase().contains(query)
+            shelfMatch && queryMatch
         }
         ShelfType.entries.mapNotNull { shelf ->
             val items = filtered.filter { it.shelf == shelf }
@@ -178,6 +188,34 @@ fun InventoryScreen(
                             ),
                         )
                     }
+                }
+                if (state.activeItems.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search milk, chicken, spinach...") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear search",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -320,6 +358,34 @@ fun InventoryScreen(
                                     )
                                 }
                             }
+                        } else if (searchQuery.isNotBlank()) {
+                            // Search empty state
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "No matching ingredients",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Nothing matched \"${searchQuery.trim()}\". Try another name or clear filters.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        searchQuery = ""
+                                        selectedShelf = null
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text("Clear Search & Filters")
+                                }
+                            }
                         } else {
                             // Filtered shelf empty state
                             Column(
@@ -355,12 +421,15 @@ fun InventoryScreen(
                     Text(
                         text = "${shelf.displayName} (${shelfItems.size})",
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .semantics { heading() },
                     )
                 }
                 items(shelfItems, key = { it.id }) { item ->
                     InventoryItemCard(
                         item = item,
+                        currencyCode = currencyCode,
                         onMarkUsed = { onMarkUsed(item) },
                         onMoveToFreezer = { onMoveToFreezer(item) },
                         onMarkWasted = { onMarkWasted(item) },
@@ -411,6 +480,7 @@ fun InventoryScreen(
     itemToEdit?.let { item ->
         EditFoodItemDialog(
             item = item,
+            currencyCode = currencyCode,
             onDismiss = { itemToEdit = null },
             onSave = { updated ->
                 onUpdateItem(updated)
@@ -423,6 +493,7 @@ fun InventoryScreen(
 @Composable
 private fun InventoryItemCard(
     item: FoodItemEntity,
+    currencyCode: String,
     onMarkUsed: () -> Unit,
     onMoveToFreezer: () -> Unit,
     onMarkWasted: () -> Unit,
@@ -449,7 +520,7 @@ private fun InventoryItemCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "${item.quantityLabel} · AED ${"%.2f".format(item.priceAed)}",
+                        text = "${item.quantityLabel} · ${CurrencyFormatter.format(item.priceAed, currencyCode)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -467,7 +538,7 @@ private fun InventoryItemCard(
                 ) {
                     IconButton(
                         onClick = onEdit,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
@@ -530,6 +601,7 @@ private fun InventoryItemCard(
 @Composable
 private fun EditFoodItemDialog(
     item: FoodItemEntity,
+    currencyCode: String,
     onDismiss: () -> Unit,
     onSave: (FoodItemEntity) -> Unit,
 ) {
@@ -682,7 +754,7 @@ private fun EditFoodItemDialog(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it },
-                        label = { Text("Price (AED)") },
+                        label = { Text("Price ($currencyCode)") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),

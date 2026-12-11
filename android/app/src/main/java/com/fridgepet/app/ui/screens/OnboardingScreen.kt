@@ -49,9 +49,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Person
@@ -99,6 +99,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -248,9 +253,9 @@ private fun StepperHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back to previous step",
                 )
             }
@@ -442,6 +447,7 @@ private fun StepMeetPet(
                 text = if (isHatched) "Say Hello to ${selectedSpecies.displayName}!" else "Meet Your Fridge Pet",
                 style = MaterialTheme.typography.headlineLarge,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = if (isHatched) {
@@ -507,6 +513,10 @@ private fun StepMeetPet(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .semantics {
+                                    contentDescription = "Egg containing ${selectedSpecies.displayName}. Double tap to hatch."
+                                    role = Role.Button
+                                }
                                 .graphicsLayer {
                                     rotationZ = wobbleAngleDegrees
                                     transformOrigin = TransformOrigin(0.5f, 0.86f)
@@ -627,7 +637,7 @@ private fun StepMeetPet(
                     .height(54.dp),
             ) {
                 Icon(
-                    imageVector = if (isHatched) Icons.Rounded.ArrowForward else Icons.Rounded.AutoAwesome,
+                    imageVector = if (isHatched) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.AutoAwesome,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -716,6 +726,7 @@ private fun StepMakeItYours(
                 text = "Customize Your Companion",
                 style = MaterialTheme.typography.headlineLarge,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = "Give your pantry buddy a name and tell them when to alert you before groceries spoil.",

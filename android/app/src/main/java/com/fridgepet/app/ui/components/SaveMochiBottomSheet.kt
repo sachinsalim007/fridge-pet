@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.PetState
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
 
@@ -126,7 +127,7 @@ fun SaveMochiBottomSheet(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "You've diverted food from waste and earned ${state.savedAedThisWeek.toInt()} AED in savings! Link your Google account so your streak and pantry stay safe if you get a new phone.",
+                    text = "You've diverted food from waste and earned ${CurrencyFormatter.format(state.savedAedThisWeek, state.petProfile.primaryCurrency, decimals = 0)} in savings! Link your Google account so your streak and pantry stay safe if you get a new phone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

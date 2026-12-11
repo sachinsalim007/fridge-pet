@@ -14,7 +14,7 @@ Fridge Pet is a playful, beginner-friendly food waste companion app for Android.
 ### Emotional & Behavioral Core
 - **No Guilt, No Shame**: Progress focuses on **AED saved** and **food rescued**. Expired items trigger gentle sympathy rather than harsh score punishment.
 - **Micro-Investment**: The entire shopping loop takes under 2 minutes per grocery run.
-- **Zero-Friction Onboarding**: No account creation, login screens, or cloud sync walls in v1.
+- **Zero-Signup Onboarding**: No mandatory account creation or login walls in v1 (First & Last Name personalization is collected locally, with optional Google/email cloud backup offered progressively after proven value).
 
 ---
 
@@ -62,10 +62,11 @@ Fridge Pet is a playful, beginner-friendly food waste companion app for Android.
     8. **Ginger**: Knobby playful root creature with sprout (Root vegetables)
     9. **Spud**: Cozy rounded potato with cute freckles (Dry pantry staples)
     10. **Citrus**: Sun-gold wedge buddy with mint leaf tail (Citrus & herbs)
-- **Custom Name & Rename**:
-  - Free text input (1 to 24 characters) allowing any custom name (e.g., "Mochi", "Habibi", "Mr. Pickles", "Chef Zuzu").
+- **Custom Name, Owner Name & Rename**:
+  - Free text input (1 to 24 characters) allowing any custom pet name (e.g., "Mochi", "Habibi", "Mr. Pickles", "Chef Zuzu").
   - Quick-preset chips based on chosen species for one-tap naming.
-  - Can be renamed at any time from the Pet Profile / Home screen.
+  - Mandatory owner First Name & Last Name fields during Step 2 to personalize pet dialogue and Chef Yuzu tips (editable anytime in Profile).
+  - Pet can be renamed at any time from the Pet Profile screen.
 - **Egg Hatching Sequence**:
   - Tapping the selected egg triggers wobbling, haptic feedback, shell crack particles, and emergence of the chosen pet.
 - **Notification Preferences**: Custom reminder time picker (default 09:00 AM local time).
@@ -132,11 +133,11 @@ Progress is driven strictly by **consecutive low-waste weeks** (weeks where 0 it
     - **Freeze**: Moves item to `FREEZER` and extends expiry by +90 days.
     - **Toss**: Logs as waste event without shame, updates pet dialogue.
 
-### 3.7. Rescue Chef
-- Triggers on-demand from Home or Inventory.
-- Backend prompt receives only urgent items (`delta <= 2 days`).
-- Generates 2–3 beginner recipes under 20 minutes requiring only basic kitchen staples (olive oil, salt, garlic, eggs, bread).
-- Tapping **"Cooked This!"** marks recipe ingredients as consumed in Room and logs cumulative AED saved.
+### 3.7. Rescue Chef (Chef Yuzu)
+- Triggers on-demand from Home, urgent expiry chips, quick starters, or free-form chat on the Recipes tab.
+- Backend / AI prompts prioritize urgent items (`delta <= 2 days`) and user-mentioned leftover ingredients.
+- Generates beginner-friendly 10–20 minute recipes using kitchen staples, with an offline culinary fallback engine (`DemoFallbackAiService`).
+- Tapping **"Cooked This! Mark Ingredients Used"** marks matching recipe ingredients as consumed in Room and logs cumulative savings.
 
 ### 3.8. Notifications (WorkManager)
 - Runs daily background check via `WorkManager` at the user's preferred hour (default 09:00 AM).

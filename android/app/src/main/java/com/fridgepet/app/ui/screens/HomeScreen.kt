@@ -34,8 +34,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fridgepet.app.data.local.FoodItemEntity
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.domain.ShelfType
 import com.fridgepet.app.ui.components.ExpiryChip
@@ -56,6 +65,7 @@ fun HomeScreen(
     onPamperPet: () -> Unit,
     onLinkGoogle: (String) -> Unit = {},
     onDismissBackupPrompt: () -> Unit = {},
+    onAnchorPositioned: (String, Rect) -> Unit = { _, _ -> },
 ) {
     if (state.shouldShowSaveMochiPrompt) {
         SaveMochiBottomSheet(
@@ -109,7 +119,14 @@ fun HomeScreen(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(48.dp)
+                            .onGloballyPositioned { coords ->
+                                onAnchorPositioned("profile_avatar", coords.boundsInRoot())
+                            }
+                            .semantics {
+                                contentDescription = "Open ${state.petProfile.name} profile and settings"
+                                role = Role.Button
+                            }
                             .clickable(onClick = onNavigateToProfile),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -117,7 +134,7 @@ fun HomeScreen(
                                 petState = state.mood.state,
                                 evolutionStage = state.mood.evolutionStage,
                                 species = state.species,
-                                size = 36.dp,
+                                size = 38.dp,
                                 interactive = false,
                             )
                         }
@@ -193,7 +210,11 @@ fun HomeScreen(
                         Button(
                             onClick = onNavigateToScan,
                             shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .onGloballyPositioned { coords ->
+                                    onAnchorPositioned("scan_receipt", coords.boundsInRoot())
+                                },
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CameraAlt,
@@ -230,6 +251,7 @@ fun HomeScreen(
                 Text(
                     text = "Needs Attention",
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     text = "${state.needsAttentionItems.size} urgent",
@@ -270,6 +292,7 @@ fun HomeScreen(
             items(state.needsAttentionItems, key = { it.id }) { item ->
                 NeedsAttentionCard(
                     item = item,
+                    currencyCode = state.petProfile.primaryCurrency,
                     onMarkUsed = { onMarkUsed(item) },
                     onMoveToFreezer = { onMoveToFreezer(item) },
                 )
@@ -285,6 +308,7 @@ fun HomeScreen(
 @Composable
 private fun NeedsAttentionCard(
     item: FoodItemEntity,
+    currencyCode: String,
     onMarkUsed: () -> Unit,
     onMoveToFreezer: () -> Unit,
 ) {
@@ -309,7 +333,7 @@ private fun NeedsAttentionCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "${item.quantityLabel} · ${item.shelf.displayName} · AED ${"%.2f".format(item.priceAed)}",
+                        text = "${item.quantityLabel} · ${item.shelf.displayName} · ${CurrencyFormatter.format(item.priceAed, currencyCode)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

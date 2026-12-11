@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,10 +53,17 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fridgepet.app.domain.PetSpecies
+import com.fridgepet.app.ui.theme.InkSlate
+import com.fridgepet.app.ui.theme.MutedSage
+import com.fridgepet.app.ui.theme.SagePrimary
 
 /**
  * 4-Step Onboarding Walkthrough & Pet Selection Screen
@@ -226,8 +234,9 @@ fun TutorialScreen(
                             text = title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E2235),
+                            color = InkSlate,
                             letterSpacing = (-0.3).sp,
+                            modifier = Modifier.semantics { heading() },
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -235,7 +244,7 @@ fun TutorialScreen(
                         Text(
                             text = desc,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF64748B),
+                            color = MutedSage,
                             lineHeight = 22.sp,
                             fontSize = 13.5.sp,
                         )
@@ -257,7 +266,7 @@ fun TutorialScreen(
                             animationSpec = tween(durationMillis = 250),
                             label = "dot_width_$index",
                         )
-                        val dotColor = if (isActive) Color(0xFF2B2E42) else Color(0xFFCBD5E1)
+                        val dotColor = if (isActive) InkSlate else Color(0xFFCBD5E1)
 
                         Box(
                             modifier = Modifier
@@ -280,7 +289,10 @@ fun TutorialScreen(
                 // Previous Button (Muted on Step 1)
                 val isPrevEnabled = currentStep > 1
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.Button }
                         .clickable(
                             enabled = isPrevEnabled,
                             interactionSource = remember { MutableInteractionSource() },
@@ -289,39 +301,44 @@ fun TutorialScreen(
                                 if (currentStep > 1) currentStep--
                             },
                         )
-                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(
                         text = "Previous",
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isPrevEnabled) Color(0xFF334155) else Color(0xFF334155).copy(alpha = 0.35f),
+                        color = if (isPrevEnabled) InkSlate else MutedSage.copy(alpha = 0.45f),
                     )
                 }
 
                 // Next or Finish Action Pill Button
                 val isLastStep = currentStep == 4
-                val buttonBg = if (isLastStep) Color(0xFF10B981) else Color(0xFF2B2E42)
+                val buttonBg = if (isLastStep) SagePrimary else InkSlate
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = buttonBg,
                     shadowElevation = if (isLastStep) 6.dp else 4.dp,
-                    modifier = Modifier.clickable {
-                        if (isLastStep) {
-                            onFinish(selectedPet)
-                        } else {
-                            currentStep++
-                        }
-                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.Button }
+                        .clickable {
+                            if (isLastStep) {
+                                onFinish(selectedPet)
+                            } else {
+                                currentStep++
+                            }
+                        },
                 ) {
-                    Text(
-                        text = if (isLastStep) "Finish" else "Next",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (isLastStep) "Finish" else "Next",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             }
         }
@@ -338,9 +355,12 @@ private fun PetChipItem(
     Surface(
         shape = RoundedCornerShape(99.dp),
         color = if (isSelected) Color.White else Color.White.copy(alpha = 0.88f),
-        border = if (isSelected) BorderStroke(2.dp, Color(0xFF1E2235)) else null,
+        border = if (isSelected) BorderStroke(2.dp, InkSlate) else null,
         shadowElevation = if (isSelected) 3.dp else 0.dp,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics { role = Role.Button }
+            .clickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),

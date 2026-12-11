@@ -60,6 +60,7 @@ data class FridgeUiState(
     val scanSafetyNote: String = "AI expiry dates are estimates (est.) — always smell, inspect, and check before eating.",
     val scanIsDemoFallback: Boolean = false,
     val editableScannedItems: List<EditableScannedItem> = emptyList(),
+    val isSavingItems: Boolean = false,
     val isLoadingRecipes: Boolean = false,
     val rescueRecipes: List<RescueRecipeDto> = emptyList(),
     val recipesIsDemoFallback: Boolean = false,
@@ -82,6 +83,7 @@ private data class TransientState(
     val scanSafetyNote: String = "AI expiry dates are estimates (est.) — always smell, inspect, and check before eating.",
     val scanIsDemoFallback: Boolean = false,
     val editableScannedItems: List<EditableScannedItem> = emptyList(),
+    val isSavingItems: Boolean = false,
     val isLoadingRecipes: Boolean = false,
     val rescueRecipes: List<RescueRecipeDto> = emptyList(),
     val recipesIsDemoFallback: Boolean = false,
@@ -164,6 +166,7 @@ class FridgeViewModel(
             scanSafetyNote = transientState.scanSafetyNote,
             scanIsDemoFallback = transientState.scanIsDemoFallback,
             editableScannedItems = transientState.editableScannedItems,
+            isSavingItems = transientState.isSavingItems,
             isLoadingRecipes = transientState.isLoadingRecipes,
             rescueRecipes = transientState.rescueRecipes,
             recipesIsDemoFallback = transientState.recipesIsDemoFallback,
@@ -334,6 +337,29 @@ class FridgeViewModel(
         transient.update { it.copy(editableScannedItems = it.editableScannedItems + blank) }
     }
 
+    fun startManualEntry(onReady: () -> Unit) {
+        val blank = EditableScannedItem(
+            localId = UUID.randomUUID().toString(),
+            cleanName = "",
+            rawLabel = "Manual entry",
+            quantityLabel = "1 pc",
+            shelf = ShelfType.FRIDGE,
+            shelfLifeDays = 4,
+            priceAed = 10.0,
+            storageTip = "Keep sealed and check freshness before eating.",
+            selected = true,
+        )
+        transient.update {
+            it.copy(
+                scanMerchant = "Manual Entry",
+                scanSafetyNote = "AI expiry dates are estimates (est.) — always smell, inspect, and check before eating.",
+                scanIsDemoFallback = false,
+                editableScannedItems = listOf(blank),
+            )
+        }
+        onReady()
+    }
+
     fun removeScannedItem(localId: String) {
         transient.update { state ->
             state.copy(
@@ -367,15 +393,26 @@ class FridgeViewModel(
     }
 
     fun saveReviewedItems(onSaved: () -> Unit) {
+        if (transient.value.isSavingItems) return
         val items = transient.value.editableScannedItems
         CitySimulationBroadcaster.emit(
             "ITEMS_SAVED",
             mapOf("itemCount" to items.size, "details" to "Saved ${items.size} food items to Pantry")
         )
+        transient.update { it.copy(isSavingItems = true) }
         viewModelScope.launch {
-            repository.saveReviewedItems(items)
-            transient.update { it.copy(editableScannedItems = emptyList()) }
-            onSaved()
+            try {
+                repository.saveReviewedItems(items)
+                transient.update { it.copy(editableScannedItems = emptyList(), isSavingItems = false) }
+                onSaved()
+            } catch (err: Exception) {
+                transient.update {
+                    it.copy(
+                        isSavingItems = false,
+                        errorMessage = err.message ?: "Could not save items right now.",
+                    )
+                }
+            }
         }
     }
 

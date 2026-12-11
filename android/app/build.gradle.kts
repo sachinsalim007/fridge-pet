@@ -34,15 +34,24 @@ android {
             ?: localProps.getProperty("FRIDGE_PET_API_BASE_URL")) ?: ""
         buildConfigField("String", "FRIDGE_PET_API_BASE_URL", "\"$functionsUrl\"")
 
-        // Configure your Google Gemini API Key in local.properties (GEMINI_API_KEY=AIza...)
-        // or enter it directly inside the app UI settings.
-        val geminiKey = (project.findProperty("GEMINI_API_KEY")?.toString()
-            ?: localProps.getProperty("GEMINI_API_KEY")) ?: ""
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
+        // Default release value is empty; debug builds load GEMINI_API_KEY from local.properties below.
+        buildConfigField("String", "GEMINI_API_KEY", "\"\"")
     }
 
     buildTypes {
+        debug {
+            val localProps = Properties().apply {
+                val localFile = rootProject.file("local.properties")
+                if (localFile.exists()) {
+                    localFile.inputStream().use { load(it) }
+                }
+            }
+            val debugGeminiKey = (project.findProperty("GEMINI_API_KEY")?.toString()
+                ?: localProps.getProperty("GEMINI_API_KEY")) ?: ""
+            buildConfigField("String", "GEMINI_API_KEY", "\"$debugGeminiKey\"")
+        }
         release {
+            buildConfigField("String", "GEMINI_API_KEY", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

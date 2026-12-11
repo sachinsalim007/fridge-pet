@@ -10,6 +10,7 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -28,15 +29,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -70,6 +76,7 @@ fun ScanScreen(
     state: FridgeUiState,
     onAnalyzeImage: (imageBase64: String, mimeType: String, scanMode: String) -> Unit,
     onRunSampleScan: (scanMode: String) -> Unit,
+    onManualAdd: () -> Unit = {},
     onScanError: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -105,6 +112,7 @@ fun ScanScreen(
 
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
+    var torchEnabled by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -144,6 +152,8 @@ fun ScanScreen(
                 CameraPreviewWithGuide(
                     scanMode = scanMode,
                     isCapturing = isCapturing,
+                    torchEnabled = torchEnabled,
+                    onToggleTorch = { torchEnabled = !torchEnabled },
                     onImageCaptureReady = { imageCapture = it },
                 )
             } else {
@@ -248,17 +258,37 @@ fun ScanScreen(
             }
         }
 
-        OutlinedButton(
-            enabled = !state.isScanning,
-            onClick = { onRunSampleScan(scanMode) },
-            shape = RoundedCornerShape(16.dp),
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(
-                if (scanMode == "receipt") "Try Sample UAE Bilingual Receipt" else "Try Sample Fridge Photo"
-            )
+            OutlinedButton(
+                enabled = !state.isScanning,
+                onClick = { onRunSampleScan(scanMode) },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    if (scanMode == "receipt") "Sample Receipt" else "Sample Fridge"
+                )
+            }
+
+            OutlinedButton(
+                enabled = !state.isScanning,
+                onClick = onManualAdd,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Manual Add")
+            }
         }
     }
 }
@@ -267,10 +297,20 @@ fun ScanScreen(
 private fun CameraPreviewWithGuide(
     scanMode: String,
     isCapturing: Boolean,
+    torchEnabled: Boolean,
+    onToggleTorch: () -> Unit,
     onImageCaptureReady: (ImageCapture) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var camera by remember { mutableStateOf<Camera?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(camera, torchEnabled) {
+        val cam = camera ?: return@LaunchedEffect
+        if (cam.cameraInfo.hasFlashUnit()) {
+            cam.cameraControl.enableTorch(torchEnabled)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
@@ -289,7 +329,7 @@ private fun CameraPreviewWithGuide(
                     onImageCaptureReady(capture)
                     runCatching {
                         cameraProvider.unbindAll()
-                        cameraProvider.bindToLifecycle(
+                        camera = cameraProvider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
@@ -300,6 +340,25 @@ private fun CameraPreviewWithGuide(
                 previewView
             },
         )
+
+        if (camera?.cameraInfo?.hasFlashUnit() == true) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.55f),
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(48.dp),
+            ) {
+                IconButton(onClick = onToggleTorch) {
+                    Icon(
+                        imageVector = if (torchEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                        contentDescription = if (torchEnabled) "Turn off flash" else "Turn on flash",
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
 
         // Guide frame brackets with shutter lock feedback
         Canvas(modifier = Modifier.fillMaxSize()) {

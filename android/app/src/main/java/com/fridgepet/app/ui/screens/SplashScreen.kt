@@ -34,7 +34,14 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.fridgepet.app.ui.theme.FrostCanvas
+import com.fridgepet.app.ui.theme.MintContainer
+import com.fridgepet.app.ui.theme.SagePrimary
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
@@ -82,7 +89,11 @@ fun SplashScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
+            .background(FrostCanvas)
+            .semantics {
+                contentDescription = "Fridge Pet launch animation. Double tap to skip."
+                role = Role.Button
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -125,9 +136,9 @@ fun SplashScreen(
             // Loader below the illustration
             CircularProgressIndicator(
                 modifier = Modifier.size(36.dp),
-                color = Color(0xFF10B981),
+                color = SagePrimary,
                 strokeWidth = 3.5.dp,
-                trackColor = Color(0xFFE2E8F0),
+                trackColor = MintContainer,
             )
         }
     }

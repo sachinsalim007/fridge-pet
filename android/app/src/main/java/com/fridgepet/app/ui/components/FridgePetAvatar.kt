@@ -39,6 +39,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fridgepet.app.domain.EvolutionStage
@@ -125,6 +129,17 @@ fun FridgePetAvatar(
     Box(
         modifier = modifier
             .size(size)
+            .semantics(mergeDescendants = true) {
+                contentDescription = buildString {
+                    append("${species.displayName}, mood: ${petState.label}")
+                    if (interactive) {
+                        append(". Double tap or rub tummy to cheer up")
+                    }
+                }
+                if (interactive) {
+                    role = Role.Button
+                }
+            }
             .then(
                 if (showBackdrop) {
                     Modifier

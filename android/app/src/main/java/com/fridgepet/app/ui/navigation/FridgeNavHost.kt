@@ -1,7 +1,13 @@
 package com.fridgepet.app.ui.navigation
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,14 +37,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -132,6 +142,26 @@ fun FridgeNavHost(
         mutableStateOf(prefs.getBoolean("has_completed_home_tutorial_bubbles", false))
     }
     var tutorialBubbleStep by remember { mutableStateOf(0) }
+    val tutorialAnchors = remember { mutableStateMapOf<String, Rect>() }
+    var overlayRootBounds by remember { mutableStateOf<Rect?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { _ -> }
+
+    LaunchedEffect(state.petProfile.onboarded, hasCompletedTutorialBubbles) {
+        if (
+            state.petProfile.onboarded &&
+            hasCompletedTutorialBubbles &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -160,7 +190,13 @@ fun FridgeNavHost(
     val mainNavRoutes = listOf(Routes.HOME, Routes.INVENTORY, Routes.SCAN, Routes.RECIPES, Routes.REPORT)
     val showBottomBar = currentRoute in mainNavRoutes
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                overlayRootBounds = coords.boundsInRoot()
+            },
+    ) {
         Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
@@ -168,6 +204,7 @@ fun FridgeNavHost(
                 FridgeBottomNavBar(
                     currentRoute = currentRoute ?: Routes.HOME,
                     onNavigate = ::navigateToTab,
+                    onAnchorPositioned = { key, rect -> tutorialAnchors[key] = rect },
                 )
             }
         },
@@ -189,6 +226,7 @@ fun FridgeNavHost(
                     onPamperPet = viewModel::pamperPet,
                     onLinkGoogle = viewModel::linkGoogleAccount,
                     onDismissBackupPrompt = viewModel::dismissBackupPrompt,
+                    onAnchorPositioned = { key, rect -> tutorialAnchors[key] = rect },
                 )
             }
             composable(Routes.INVENTORY) {
@@ -214,6 +252,11 @@ fun FridgeNavHost(
                     },
                     onRunSampleScan = { scanMode ->
                         viewModel.runSampleUaeScan(scanMode) {
+                            navController.navigate(Routes.REVIEW)
+                        }
+                    },
+                    onManualAdd = {
+                        viewModel.startManualEntry {
                             navController.navigate(Routes.REVIEW)
                         }
                     },
@@ -298,6 +341,8 @@ fun FridgeNavHost(
         HomeTutorialOverlay(
             currentStepIndex = tutorialBubbleStep,
             petName = state.petProfile.name,
+            anchors = tutorialAnchors,
+            rootBounds = overlayRootBounds,
             onNextStep = {
                 if (tutorialBubbleStep < 3) {
                     tutorialBubbleStep += 1
@@ -327,6 +372,7 @@ fun FridgeNavHost(
 private fun FridgeBottomNavBar(
     currentRoute: String,
     onNavigate: (String) -> Unit,
+    onAnchorPositioned: (String, Rect) -> Unit = { _, _ -> },
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -371,6 +417,9 @@ private fun FridgeBottomNavBar(
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .size(52.dp)
+                        .onGloballyPositioned { coords ->
+                            onAnchorPositioned("nav_scan", coords.boundsInRoot())
+                        }
                         .clickable { onNavigate(Routes.SCAN) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -390,7 +439,11 @@ private fun FridgeBottomNavBar(
                 icon = Icons.Rounded.RestaurantMenu,
                 label = "Recipes",
                 onClick = { onNavigate(Routes.RECIPES) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { coords ->
+                        onAnchorPositioned("nav_recipes", coords.boundsInRoot())
+                    },
             )
 
             // Tab 5: Report

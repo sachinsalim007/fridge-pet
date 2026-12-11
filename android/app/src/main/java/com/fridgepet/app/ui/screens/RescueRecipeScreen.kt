@@ -86,6 +86,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -98,6 +100,9 @@ import com.fridgepet.app.data.local.FoodItemEntity
 import com.fridgepet.app.data.remote.RescueRecipeDto
 import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.ui.components.FoodSafetyBanner
+import com.fridgepet.app.ui.theme.DarkSageOnContainer
+import com.fridgepet.app.ui.theme.MintContainer
+import com.fridgepet.app.ui.theme.SagePrimary
 import com.fridgepet.app.ui.viewmodel.ChefChatMessage
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
 import kotlinx.coroutines.launch
@@ -137,12 +142,6 @@ fun RescueRecipeScreen(
         }
     }
     val isReturningUserWithExpiringItems = state.petProfile.onboarded && expiringItems.isNotEmpty()
-
-    LaunchedEffect(Unit) {
-        if (state.rescueRecipes.isEmpty() && !state.isLoadingRecipes && state.activeItems.isNotEmpty()) {
-            onLoadRecipes()
-        }
-    }
 
     // Auto-scroll to the latest message or loading indicator
     LaunchedEffect(state.chatMessages.size, state.isLoadingRecipes) {
@@ -562,6 +561,7 @@ fun RescueRecipeScreen(
                         text = "Instant Recipe Starters",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = "Tap to launch",
@@ -685,9 +685,9 @@ fun RescueRecipeScreen(
                                         )
                                         if (state.isGeminiLiveConnected) {
                                             Text(
-                                                text = "• Gemini 3.5 Live ✨",
+                                                text = "• Live AI ✨",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFF059669),
+                                                color = SagePrimary,
                                                 fontWeight = FontWeight.Medium,
                                             )
                                         }
@@ -726,7 +726,7 @@ fun RescueRecipeScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFFC2410C))
                         Text(
-                            text = if (state.isGeminiLiveConnected) "Chef Yuzu is reasoning with Gemini 3.5 Flash... 🥢" else "Chef Yuzu is cooking up an answer... 🥢",
+                            text = if (state.isGeminiLiveConnected) "Chef Yuzu is reasoning with live AI... 🥢" else "Chef Yuzu is cooking up an answer... 🥢",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF9A3412),
                             fontStyle = FontStyle.Italic,
@@ -764,7 +764,7 @@ fun RescueRecipeScreen(
                     IconButton(
                         onClick = onNavigateToScan,
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
                     ) {
@@ -802,7 +802,7 @@ fun RescueRecipeScreen(
                         },
                         enabled = aiPromptText.isNotBlank() && !state.isLoadingRecipes,
                         shape = CircleShape,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(48.dp),
                         contentPadding = PaddingValues(0.dp),
                     ) {
                         Icon(
@@ -1118,8 +1118,8 @@ private fun RescueRecipeCard(
             if (recipe.petCheerLine.contains("⚡")) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFECFDF5),
-                    border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                    color = MintContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, SagePrimary.copy(alpha = 0.35f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1130,7 +1130,7 @@ private fun RescueRecipeCard(
                             text = "⚡ Instant from Cook Book • Offline Ready",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF047857),
+                            color = DarkSageOnContainer,
                         )
                     }
                 }

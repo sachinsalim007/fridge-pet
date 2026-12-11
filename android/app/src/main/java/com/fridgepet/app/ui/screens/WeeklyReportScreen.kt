@@ -25,8 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.EvolutionStage
 import com.fridgepet.app.ui.components.FridgePetAvatar
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
@@ -82,7 +85,7 @@ fun WeeklyReportScreen(
             ) {
                 MetricHeroCard(
                     title = "Money Saved",
-                    value = "AED ${"%.0f".format(state.savedAedThisWeek)}",
+                    value = CurrencyFormatter.format(state.savedAedThisWeek, state.petProfile.primaryCurrency, decimals = 0),
                     subtitle = "${state.rescuedCountThisWeek} item(s) rescued",
                     modifier = Modifier.weight(1f),
                 )
@@ -119,7 +122,7 @@ fun WeeklyReportScreen(
                             .height(10.dp),
                     )
                     Text(
-                        text = "Every rescued item keeps AED in your wallet and keeps ${state.petProfile.name} happy.",
+                        text = "Every rescued item keeps ${CurrencyFormatter.normalizedCode(state.petProfile.primaryCurrency)} in your wallet and keeps ${state.petProfile.name} happy.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -144,7 +147,10 @@ fun WeeklyReportScreen(
                         FridgePetAvatar(
                             petState = state.mood.state,
                             evolutionStage = state.mood.evolutionStage,
+                            species = state.species,
+                            hasCozyScarf = state.mood.hasCozyScarf,
                             size = 92.dp,
+                            interactive = false,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -203,13 +209,37 @@ fun WeeklyReportScreen(
             }
         }
 
-        if (state.weeklyEvents.isNotEmpty()) {
+        item {
+            Text(
+                text = "This Week's Activity",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        if (state.weeklyEvents.isEmpty()) {
             item {
-                Text(
-                    text = "This Week's Activity",
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "No activity logged yet this week",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Mark groceries as Used or Tossed in Inventory (or cook a rescue recipe) to track your weekly savings and diverted food.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
+        } else {
             items(state.weeklyEvents.take(15), key = { it.id }) { event ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -239,7 +269,7 @@ fun WeeklyReportScreen(
                             )
                         }
                         Text(
-                            text = "${if (event.rescued) "+" else "-"}AED ${"%.2f".format(event.priceAed)}",
+                            text = "${if (event.rescued) "+" else "-"}${CurrencyFormatter.format(event.priceAed, state.petProfile.primaryCurrency)}",
                             style = MaterialTheme.typography.titleMedium,
                             color = if (event.rescued) {
                                 MaterialTheme.colorScheme.primary

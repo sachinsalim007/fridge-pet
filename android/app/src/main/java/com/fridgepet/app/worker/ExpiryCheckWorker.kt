@@ -22,6 +22,13 @@ class ExpiryCheckWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val prefs = applicationContext.getSharedPreferences("fridge_pet_preferences", Context.MODE_PRIVATE)
+        val pushEnabled = prefs.getBoolean("pref_push_notifications_enabled", true)
+        val expiryAlertsEnabled = prefs.getBoolean("pref_expiry_alerts_enabled", true)
+        if (!pushEnabled || !expiryAlertsEnabled) {
+            return Result.success()
+        }
+
         val dao = FridgeDatabase.getInstance(applicationContext).fridgeDao()
         val profile = dao.getPetProfileOnce() ?: return Result.success()
         if (!profile.onboarded) return Result.success()

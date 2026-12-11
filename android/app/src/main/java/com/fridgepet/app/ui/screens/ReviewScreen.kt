@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fridgepet.app.data.repository.EditableScannedItem
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.ShelfType
 import com.fridgepet.app.ui.components.FoodSafetyBanner
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
@@ -61,6 +63,7 @@ fun ReviewScreen(
     onSelectAll: (Boolean) -> Unit = {},
 ) {
     val selectedCount = state.editableScannedItems.count { it.selected && it.cleanName.isNotBlank() }
+    val currencyCode = CurrencyFormatter.normalizedCode(state.petProfile.primaryCurrency)
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -124,12 +127,39 @@ fun ReviewScreen(
                 }
             }
 
-            items(state.editableScannedItems, key = { it.localId }) { item ->
-                EditableScannedItemCard(
-                    item = item,
-                    onUpdate = { transform -> onUpdateItem(item.localId, transform) },
-                    onRemove = { onRemoveItem(item.localId) },
-                )
+            if (state.editableScannedItems.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "No items in review list",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Tap Add Missing Item below to enter groceries manually, or Rescan to capture a receipt.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(state.editableScannedItems, key = { it.localId }) { item ->
+                    EditableScannedItemCard(
+                        item = item,
+                        currencyCode = currencyCode,
+                        onUpdate = { transform -> onUpdateItem(item.localId, transform) },
+                        onRemove = { onRemoveItem(item.localId) },
+                    )
+                }
             }
 
             item {
@@ -157,6 +187,7 @@ fun ReviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedButton(
+                    enabled = !state.isSavingItems,
                     onClick = onBackToScan,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.height(50.dp),
@@ -164,14 +195,24 @@ fun ReviewScreen(
                     Text("Rescan")
                 }
                 Button(
-                    enabled = selectedCount > 0,
+                    enabled = selectedCount > 0 && !state.isSavingItems,
                     onClick = onSaveItems,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp),
                 ) {
-                    Text("Save Items")
+                    if (state.isSavingItems) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Saving...")
+                    } else {
+                        Text("Save Items")
+                    }
                 }
             }
         }
@@ -181,6 +222,7 @@ fun ReviewScreen(
 @Composable
 private fun EditableScannedItemCard(
     item: EditableScannedItem,
+    currencyCode: String,
     onUpdate: ((EditableScannedItem) -> EditableScannedItem) -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -327,7 +369,7 @@ private fun EditableScannedItemCard(
                         val parsed = raw.toDoubleOrNull() ?: 0.0
                         onUpdate { it.copy(priceAed = parsed) }
                     },
-                    label = { Text("Price (AED)") },
+                    label = { Text("Price ($currencyCode)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),

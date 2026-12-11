@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.fridgepet.app.BuildConfig
 import com.fridgepet.app.FridgePetApp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,9 +34,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -43,12 +46,10 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
@@ -79,6 +80,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -87,20 +90,31 @@ import com.fridgepet.app.data.remote.SyncStatus
 import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.domain.PetSpecies
 import com.fridgepet.app.ui.components.FridgePetAvatar
+import com.fridgepet.app.ui.theme.CoralContainer
+import com.fridgepet.app.ui.theme.CoralDanger
+import com.fridgepet.app.ui.theme.CoralText
+import com.fridgepet.app.ui.theme.DarkSageOnContainer
+import com.fridgepet.app.ui.theme.FrostCanvas
+import com.fridgepet.app.ui.theme.InkSlate
+import com.fridgepet.app.ui.theme.MintContainer
+import com.fridgepet.app.ui.theme.MutedSage
+import com.fridgepet.app.ui.theme.SagePrimary
+import com.fridgepet.app.ui.theme.SubtleBorder
+import com.fridgepet.app.ui.theme.SurfaceContainerLow
 import com.fridgepet.app.ui.viewmodel.FridgeUiState
 
-// Design system colors matching the updated Profile & Settings mockup
-private val ProfileBgColor = Color(0xFFF9FAFB)
-private val CardBorderColor = Color(0xFFE5E7EB)
-private val MintContainerColor = Color(0xFFE8F5E9)
-private val MintBorderColor = Color(0xFFA7F3D0)
-private val MintTextDark = Color(0xFF166534)
-private val PrimaryEmerald = Color(0xFF10B981)
-private val SectionHeaderColor = Color(0xFF6B7280)
-private val SubtitleColor = Color(0xFF6B7280)
-private val DangerRed = Color(0xFFDC2626)
-private val DangerBg = Color(0xFFFEF2F2)
-private val DangerBorder = Color(0xFFFECACA)
+// Harmonized Fresh Sprout design system tokens
+private val ProfileBgColor = FrostCanvas
+private val CardBorderColor = SubtleBorder.copy(alpha = 0.55f)
+private val MintContainerColor = SurfaceContainerLow
+private val MintBorderColor = SagePrimary.copy(alpha = 0.28f)
+private val MintTextDark = DarkSageOnContainer
+private val PrimaryEmerald = SagePrimary
+private val SectionHeaderColor = MutedSage
+private val SubtitleColor = MutedSage
+private val DangerRed = CoralText
+private val DangerBg = CoralContainer
+private val DangerBorder = CoralDanger.copy(alpha = 0.35f)
 
 private data class CurrencyOption(
     val code: String,
@@ -260,9 +274,13 @@ fun ProfileScreen(
         }
     }
 
-    // Toggles
-    var pushNotificationsEnabled by rememberSaveable { mutableStateOf(true) }
-    var expiryAlertsEnabled by rememberSaveable { mutableStateOf(true) }
+    // Persisted Notification Toggles
+    var pushNotificationsEnabled by remember {
+        mutableStateOf(prefs.getBoolean("pref_push_notifications_enabled", true))
+    }
+    var expiryAlertsEnabled by remember {
+        mutableStateOf(prefs.getBoolean("pref_expiry_alerts_enabled", true))
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -290,13 +308,13 @@ fun ProfileScreen(
                         color = Color.White,
                         border = BorderStroke(1.dp, CardBorderColor),
                         shadowElevation = 1.dp,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         IconButton(onClick = onBack) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color(0xFF1F2937),
+                                tint = InkSlate,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -306,7 +324,8 @@ fun ProfileScreen(
                         text = "Profile & Settings",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111827),
+                        color = InkSlate,
+                        modifier = Modifier.semantics { heading() },
                     )
 
                     Surface(
@@ -314,13 +333,13 @@ fun ProfileScreen(
                         color = Color.White,
                         border = BorderStroke(1.dp, CardBorderColor),
                         shadowElevation = 1.dp,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         IconButton(onClick = onNavigateToTutorial) {
                             Icon(
-                                imageVector = Icons.Rounded.HelpOutline,
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                                 contentDescription = "Help & Tutorial",
-                                tint = Color(0xFF6B7280),
+                                tint = MutedSage,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -455,13 +474,13 @@ fun ProfileScreen(
                                                 renameInput = state.petProfile.name
                                                 showRenameDialog = true
                                             },
-                                            modifier = Modifier.size(24.dp),
+                                            modifier = Modifier.size(48.dp),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Edit,
                                                 contentDescription = "Rename companion",
                                                 tint = SubtitleColor,
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
@@ -684,7 +703,9 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = SectionHeaderColor,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .semantics { heading() },
                     )
 
                     Surface(
@@ -849,7 +870,9 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = SectionHeaderColor,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .semantics { heading() },
                     )
 
                     Surface(
@@ -885,7 +908,15 @@ fun ProfileScreen(
                                 }
                                 Switch(
                                     checked = pushNotificationsEnabled,
-                                    onCheckedChange = { pushNotificationsEnabled = it },
+                                    onCheckedChange = { enabled ->
+                                        pushNotificationsEnabled = enabled
+                                        prefs.edit().putBoolean("pref_push_notifications_enabled", enabled).apply()
+                                        bannerMessage = if (enabled) {
+                                            "Push notifications enabled."
+                                        } else {
+                                            "Push notifications paused."
+                                        }
+                                    },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
                                         checkedTrackColor = PrimaryEmerald,
@@ -924,7 +955,15 @@ fun ProfileScreen(
                                 }
                                 Switch(
                                     checked = expiryAlertsEnabled,
-                                    onCheckedChange = { expiryAlertsEnabled = it },
+                                    onCheckedChange = { enabled ->
+                                        expiryAlertsEnabled = enabled
+                                        prefs.edit().putBoolean("pref_expiry_alerts_enabled", enabled).apply()
+                                        bannerMessage = if (enabled) {
+                                            "Expiry alerts enabled."
+                                        } else {
+                                            "Expiry alerts paused."
+                                        }
+                                    },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
                                         checkedTrackColor = PrimaryEmerald,
@@ -1009,7 +1048,9 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = SectionHeaderColor,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .semantics { heading() },
                     )
 
                     Surface(
@@ -1135,7 +1176,9 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = SectionHeaderColor,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .semantics { heading() },
                     )
 
                     if (isAccountLinked) {
@@ -1449,11 +1492,11 @@ fun ProfileScreen(
                                     // Secondary: Use Email Address
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFF9FAFB),
+                                        color = ProfileBgColor,
                                         border = BorderStroke(1.dp, CardBorderColor),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(42.dp)
+                                            .height(48.dp)
                                             .clickable {
                                                 emailInput = ""
                                                 isEditingEmailDialog = true
@@ -1495,7 +1538,9 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         color = SectionHeaderColor,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .semantics { heading() },
                     )
 
                     Surface(
@@ -1525,7 +1570,7 @@ fun ProfileScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Rounded.MenuBook,
+                                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                                                 contentDescription = null,
                                                 tint = Color(0xFFD97706),
                                                 modifier = Modifier.size(18.dp),
@@ -1540,7 +1585,7 @@ fun ProfileScreen(
                                             color = Color(0xFF111827),
                                         )
                                         Text(
-                                            text = "Replay the 3-step app walkthrough",
+                                            text = "Replay the 4-step app walkthrough",
                                             fontSize = 11.sp,
                                             color = SubtitleColor,
                                         )
@@ -1661,7 +1706,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "Fridge Pet / Yuzu AI • Version 2.4.1 (Build 308)",
+                        text = "Fridge Pet / Yuzu AI • Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                         fontSize = 11.sp,
                         color = Color(0xFF9CA3AF),
                     )
@@ -1673,7 +1718,7 @@ fun ProfileScreen(
                             fontSize = 11.sp,
                             color = Color(0xFF9CA3AF),
                             modifier = Modifier.clickable {
-                                bannerMessage = "Fridge Pet Terms of Service: UAE consumer food waste companion v2.4.1"
+                                bannerMessage = "Fridge Pet Terms of Service: UAE consumer food waste companion v${BuildConfig.VERSION_NAME}"
                             },
                         )
                         Text(

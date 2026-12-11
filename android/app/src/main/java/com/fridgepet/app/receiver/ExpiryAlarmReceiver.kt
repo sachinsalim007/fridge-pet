@@ -50,30 +50,43 @@ class ExpiryAlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                // Check active items for short-shelf or expired food
-                val items = dao.getActiveItemsOnce()
-                val petName = profile?.name ?: "Mochi"
-                val expired = items.filter { PetMoodEngine.daysUntilExpiry(it.expiryEpochDay) < 0 }
-                val soon = items.filter { PetMoodEngine.daysUntilExpiry(it.expiryEpochDay) in 0..2 }
+                val pushEnabled = prefs.getBoolean("pref_push_notifications_enabled", true)
+                val expiryAlertsEnabled = prefs.getBoolean("pref_expiry_alerts_enabled", true)
 
-                val (title, body) = when {
-                    expired.isNotEmpty() -> {
-                        val expiredNames = expired.take(2).joinToString { it.name }
-                        "🚨 $petName has a tummy ache!" to "Oh no! $expiredNames expired — check your fridge."
+                if (pushEnabled) {
+                    // Check active items for short-shelf or expired food
+                    val items = dao.getActiveItemsOnce()
+                    val petName = profile?.name ?: "Mochi"
+                    val expired = if (expiryAlertsEnabled) {
+                        items.filter { PetMoodEngine.daysUntilExpiry(it.expiryEpochDay) < 0 }
+                    } else {
+                        emptyList()
                     }
-                    soon.isNotEmpty() -> {
-                        val soonNames = soon.take(2).joinToString { it.name }
-                        "⏰ $petName is checking the fridge!" to "$petName is nervous about $soonNames expiring soon — time for a rescue recipe?"
+                    val soon = if (expiryAlertsEnabled) {
+                        items.filter { PetMoodEngine.daysUntilExpiry(it.expiryEpochDay) in 0..2 }
+                    } else {
+                        emptyList()
                     }
-                    items.isNotEmpty() -> {
-                        "✨ $petName checked the fridge!" to "All ${items.size} groceries look fresh and crisp today. Great job keeping waste at zero!"
+
+                    val (title, body) = when {
+                        expired.isNotEmpty() -> {
+                            val expiredNames = expired.take(2).joinToString { it.name }
+                            "🚨 $petName has a tummy ache!" to "Oh no! $expiredNames expired — check your fridge."
+                        }
+                        soon.isNotEmpty() -> {
+                            val soonNames = soon.take(2).joinToString { it.name }
+                            "⏰ $petName is checking the fridge!" to "$petName is nervous about $soonNames expiring soon — time for a rescue recipe?"
+                        }
+                        items.isNotEmpty() -> {
+                            "✨ $petName checked the fridge!" to "All ${items.size} groceries look fresh and crisp today. Great job keeping waste at zero!"
+                        }
+                        else -> {
+                            "❄️ $petName is looking around!" to "Your fridge is empty! Scan a receipt anytime to keep your shelves stocked."
+                        }
                     }
-                    else -> {
-                        "❄️ $petName is looking around!" to "Your fridge is empty! Scan a receipt anytime to keep your shelves stocked."
-                    }
+
+                    FridgePetApp.sendNotification(context, title, body)
                 }
-
-                FridgePetApp.sendNotification(context, title, body)
 
                 // Reschedule for next day at the exact same hour and minute
                 FridgePetApp.scheduleExactDailyAlarm(

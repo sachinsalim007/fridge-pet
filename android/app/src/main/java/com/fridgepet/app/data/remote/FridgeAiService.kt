@@ -946,39 +946,6 @@ object DemoFallbackAiService : FridgeAiService {
                 )
             }
 
-            // Specific Ingredient Combo: Onion, Tomato, Chicken, Rice (Savory One-Pan Chicken Rice / Arroz con Pollo)
-            (lower.contains("onion") || lower.contains("tomato")) && lower.contains("chicken") && lower.contains("rice") -> {
-                val reply = "Now we're talking! With your chicken cubes, sweet diced onions, juicy tomatoes, and rice, you have the exact foundation for a sensational **One-Pot Sizzling Savory Chicken & Tomato Rice (Arroz con Pollo / Savory Pulao)**!\n\n" +
-                    "Here is how to cook it to perfection in 20 minutes:\n" +
-                    "1. **Sear the Chicken:** Heat 1–2 tbsp olive oil or butter in a wide, deep skillet or pot. Season chicken cubes with salt and pepper, searing on medium-high for 3–4 minutes until golden on all sides. Transfer to a plate.\n" +
-                    "2. **Sauté Aromatics:** In the rich pan drippings, toss in your diced onion. Sauté for 3 minutes until soft, sweet, and translucent.\n" +
-                    "3. **Burst the Tomatoes:** Add the chopped tomatoes to the hot pan, pressing them gently with a wooden spoon so their juices deglaze all the caramelized chicken crust from the bottom of the pan.\n" +
-                    "4. **Toast the Rice & Simmer:** Stir your uncooked rice directly into the glossy tomato-onion sauce for 1 minute until every grain is coated. Pour in 2 parts water or broth, nestle the seared chicken back on top, and bring to a boil.\n" +
-                    "5. **Steam to Perfection:** Cover with a tight lid, reduce heat to low, and let it simmer for 14–15 minutes until the rice has soaked up all the savory tomato-chicken essence and is fluffy and steaming!\n\n" +
-                    "I've also attached the companion recipe card below so you can track your prep time easily. Ready to fire up the stove? 🍚🍅🍗"
-
-                val chickenRiceRecipe = RescueRecipeDto(
-                    title = "One-Pot Sizzling Savory Chicken & Tomato Rice",
-                    prepMinutes = 20,
-                    usedIngredients = listOf("chicken cubes", "rice", "tomatoes", "onion"),
-                    extraStaples = listOf("2 tbsp cooking oil or butter", "salt & black pepper", "garlic or cumin pinch", "water or broth"),
-                    steps = listOf(
-                        "Sear seasoned chicken cubes in a hot skillet for 4 minutes until golden, then set aside.",
-                        "Sauté diced onions in the pan drippings for 3 minutes until translucent.",
-                        "Add chopped tomatoes, crushing lightly to release juices and deglaze pan flavors.",
-                        "Stir in rice to toast for 1 minute, add 2 cups water, nestle chicken on top, and bring to a boil.",
-                        "Cover tightly and steam on low for 14–15 minutes until rice is fluffy and tender.",
-                    ),
-                    petCheerLine = "Chef Yuzu is drooling: Savory, comforting, and only ONE pot to wash! 🍚✨",
-                )
-
-                ChefChatResponse(
-                    reply = reply,
-                    suggestedRecipes = listOf(chickenRiceRecipe),
-                    isDemoFallback = true,
-                )
-            }
-
             // How to Make Biryani / Mutton Biryani (Slow-cooked Dum Technique)
             isBiryaniContext -> {
                 val reply = "Making an authentic Mutton Biryani is all about the royal art of 'Dum' cooking — sealing the pot so the meat and rice perfume each other in their own gentle steam! " +

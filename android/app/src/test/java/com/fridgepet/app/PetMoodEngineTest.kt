@@ -1,6 +1,7 @@
 package com.fridgepet.app
 
 import com.fridgepet.app.data.local.PetProfileEntity
+import com.fridgepet.app.domain.CurrencyFormatter
 import com.fridgepet.app.domain.EvolutionStage
 import com.fridgepet.app.domain.PetMoodEngine
 import com.fridgepet.app.domain.PetSpecies
@@ -179,5 +180,13 @@ class PetMoodEngineTest {
         assertNull(profile.linkedAccountEmail)
         assertEquals("", profile.ownerFirstName)
         assertEquals("", profile.ownerLastName)
+    }
+
+    @Test
+    fun `verifies CurrencyFormatter normalizes blank and formats amounts`() {
+        assertEquals("AED", CurrencyFormatter.normalizedCode(""))
+        assertEquals("USD", CurrencyFormatter.normalizedCode(" usd "))
+        assertEquals("USD 12.50", CurrencyFormatter.format(12.5, "usd"))
+        assertEquals("EUR 42", CurrencyFormatter.format(42.4, "EUR", decimals = 0))
     }
 }
